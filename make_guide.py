@@ -442,7 +442,7 @@ def views():
     return stack(out)
 
 
-def gif():
+def gif(body_at=in_use, FOLD=FOLD, OPEN=OPEN, GRIP=GRIP, name="how-it-works"):
     size, frames, times = (440, 560), [], []
     cams = [("FRONT", Cam(0, 8, (0, 0, -215), 700, size)), ("SIDE", Cam(90, 8, (0, 120, -215), 700, size)), ("TOP", Cam(0, 90, (0, 130, 0), 620, size))]
     global A
@@ -459,7 +459,7 @@ def gif():
     shots += [("Move to the next pole", -OPEN, far * e, 70) for e in ease(12)]
     shots += [("Let go: it folds itself", -OPEN + (FOLD + OPEN) * e, far, 70) for e in ease(10)]
     for text, rot, dy, ms in shots:
-        body = in_use(rot)
+        body = body_at(rot)
         ims = []
         for n, cam in cams:
             im = render(cam, body + [a_pole(dy) if n != "TOP" else a_pole(dy, -60, -58)], ss=2)
@@ -476,10 +476,10 @@ def gif():
     grid = Image.new("RGB", (frames[0].width * 2 + 12, frames[0].height * 2 + 12), (255, 255, 255))
     for k, f in enumerate(pick):
         grid.paste(frames[f], ((k % 2) * (frames[0].width + 12), (k // 2) * (frames[0].height + 12)))
-    grid.save(OUT / "how-it-works.png")
+    grid.save(OUT / f"{name}.png")
     pal = frames[26].quantize(160, method=Image.Quantize.MAXCOVERAGE)
     frames = [f.quantize(palette=pal, dither=Image.Dither.NONE) for f in frames]
-    frames[0].save(OUT / "how-it-works.gif", save_all=True, append_images=frames[1:], duration=times, loop=0, optimize=True)
+    frames[0].save(OUT / f"{name}.gif", save_all=True, append_images=frames[1:], duration=times, loop=0, optimize=True)
     return frames[0]
 
 

@@ -1,4 +1,5 @@
 """Writes a Bambu Studio project (3MF) for the H2D. Print settings come from h2d-settings.json next to this file."""
+import json
 import math
 import zipfile
 from pathlib import Path
@@ -10,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 BED = (350, 320)
 
 
-def write_project(pl, path):
+def write_project(pl, path, changes={}):
     """Bambu Studio project: one object per part, one sub-part per colour."""
     def xml(m):
         mesh = m.to_mesh()
@@ -58,4 +59,8 @@ def write_project(pl, path):
         for n, mesh in files.items():
             z.writestr(n, f'{head}<model {ns}><metadata name="BambuStudio:3mfVersion">1</metadata><resources>{mesh}</resources><build/></model>')
         z.writestr("Metadata/model_settings.config", f"{head}<config>{conf}{plate_conf}</config>")
-        z.write(HERE / "h2d-settings.json", "Metadata/project_settings.config")      # H2D, 0.2 mm Standard; Bambu Studio crashes on a project without one
+        cfg = json.loads((HERE / "h2d-settings.json").read_text(encoding="utf-8"))     # H2D, 0.2 mm Standard; Bambu Studio crashes on a project without one
+        if changes:
+            cfg.update(changes)
+            cfg["different_settings_to_system"][0] = ";".join(sorted({*cfg["different_settings_to_system"][0].split(";"), *changes}))
+        z.writestr("Metadata/project_settings.config", json.dumps(cfg, indent=4, ensure_ascii=False))

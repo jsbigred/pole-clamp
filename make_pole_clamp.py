@@ -112,17 +112,17 @@ def eased(cs, h, e=0.8, top=None):
 
 
 # --- parts ---
-def blade():
-    """Arm outline: an arc from the pivot (0, 0) to (0, ARM_L), bowed away from the pole, with a lip flared outward."""
-    h, a0 = math.sqrt(ARM_R ** 2 - ARM_L ** 2 / 4), math.asin(ARM_L / 2 / ARM_R)
+def blade(length=ARM_L, radius=ARM_R, t0=ARM_T0, t1=ARM_T1):
+    """Arm outline: an arc from the pivot (0, 0) to (0, length), bowed away from the pole, with a lip flared outward."""
+    h, a0 = math.sqrt(radius ** 2 - length ** 2 / 4), math.asin(length / 2 / radius)
     out, inn = [], []
     for a in np.linspace(-a0, a0, 60):
-        t = ARM_T0 + (ARM_T1 - ARM_T0) * (a + a0) / (2 * a0)
+        t = t0 + (t1 - t0) * (a + a0) / (2 * a0)
         u = np.array([math.cos(a), math.sin(a)])
-        out.append(tuple(np.array([-h, ARM_L / 2]) + u * (ARM_R + t / 2)))
-        inn.append(tuple(np.array([-h, ARM_L / 2]) + u * (ARM_R - t / 2)))
-    lip = CrossSection.batch_hull([disc(0, ARM_L, ARM_T1 / 2), disc(14, ARM_L + 14, 5)])
-    return poly(out + inn[::-1]) + disc(0, ARM_L, ARM_T1 / 2) + lip
+        out.append(tuple(np.array([-h, length / 2]) + u * (radius + t / 2)))
+        inn.append(tuple(np.array([-h, length / 2]) + u * (radius - t / 2)))
+    lip = CrossSection.batch_hull([disc(0, length, t1 / 2), disc(14, length + 14, 5)])
+    return poly(out + inn[::-1]) + disc(0, length, t1 / 2) + lip
 
 
 def arm():
