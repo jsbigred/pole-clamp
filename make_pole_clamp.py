@@ -6,7 +6,11 @@ Run:    python make_pole_clamp.py   -> checks every clearance and the strength, 
 Head frame (mm): x right, y toward the utility pole, z up AS PRINTED. In use the head is turned over, so +z points down
 the stick: the tail and the cords hang down. The pole sits in the V pad whose corner is x = 0, y = 0.
 
-NOT MEASURED (guesses): the user's stick (any shape 1 to 2.5 in wide should fit), pole widths, bungee pull.
+Two versions, which differ only in how the head holds the stick:
+  jaw   a second V behind the stick, squeezed by two bolts with hand knobs. No drilling. Sticks 1 to 2 in.
+  pin   one bolt straight through a 3/8 in hole in the stick, with one hand knob. Sticks 1.25 to 2 in.
+
+NOT MEASURED (guesses): the user's stick, pole widths, bungee pull.
 """
 import math
 from pathlib import Path
@@ -37,13 +41,18 @@ OPEN = 18                               # degrees each arm swings out before it 
 VA = math.radians(70)                   # V pad half angle
 VX = 62.0                               # V pad half width
 APEX, GROOVE = -28.0, 34.0              # stick groove corner and half width
-TAIL_Z = 126.0                          # total height of the part the stick straps to
+TAIL_Z = 126.0                          # total height of the part that holds the stick
 TUN = (-20.5, -6.5)                     # bungee tunnel through the spine (y)
 WING = -52.0                            # where the stick groove's wings end, below the lid and on the cleat
 COL = (43.0, -33.0)                     # lid bolts
-SHV_X, SHV_R, SHV_B, SHV_W = 53.0, 12.5, 7.5, 15.0   # sheave: centre, rim, groove bottom, width
+SHV_X, SHV_R, SHV_B, SHV_W = 62.0, 12.5, 7.5, 15.0   # sheave: centre, rim, groove bottom, width
 SHV_Y = PIV[1] - CORD_R - 2.5
 SHV_Z = PL + 0.5 + CORD_Z + SHV_B + 2.5
+JAW_X, JAW_Z0, JAW_T = 31.0, 80.0, 20.0  # jaw bolts; bottom of the jaw; its thickness
+JAW_FLOOR, PIN_FLOOR = -43.0, -16.0     # where the bolt heads sit (y)
+PIN_Z = 4 * IN                          # pin: this far below the flat plate
+NUT_AF, HEAD_AF = 14.5, 14.8            # pockets for a 3/8 in nut and bolt head, across the flats
+KNOB_R, KNOB_H = 16.0, 14.0
 
 
 # --- helpers ---
@@ -57,6 +66,10 @@ def cyl(x, y, r, z0, z1):
 
 def union(ms):
     return Manifold.batch_boolean(list(ms), OpType.Add)
+
+
+def union2(cs):
+    return CrossSection.batch_boolean(list(cs), OpType.Add)
 
 
 def disc(x, y, r):
@@ -170,10 +183,29 @@ def stop(side):
     return disc(side * (PIV[0] + r * math.cos(b)), PIV[1] + r * math.sin(b), 7.5)
 
 
-def frame():
+def hexhole(x, z, y0, y1, af):
+    """Six-sided hole along y, a corner on top so it prints without support."""
+    r = af / math.sqrt(3)
+    return Manifold.cylinder(y1 - y0, r, r, 6).rotate((0, 0, 30)).rotate((-90, 0, 0)).translate((x, y0, z))
+
+
+def yhole(x, z, y0, y1, d=BOLT):
+    return Manifold.cylinder(y1 - y0, d / 2).rotate((-90, 0, 0)).translate((x, y0, z))
+
+
+def jaw_pads():
+    """Thickens the tail's wings where the jaw bolts go through, growing out at 45 degrees so it prints without support."""
+    pad = both(poly([(20, -36), (41, -36), (41, WING), (20, WING)])) - stick_notch()
+    tail = tail_outline() ^ poly([(-38, 0), (38, 0), (38, WING), (-38, WING)])
+    steps = np.arange(0, 10.1, 0.4)
+    m = union((pad ^ tail.offset(d, JoinType.Miter)).extrude(TAIL_Z - (JAW_Z0 - 10 + d)).translate((0, 0, JAW_Z0 - 10 + d)) for d in steps)
+    return m + pad.extrude(TAIL_Z - JAW_Z0).translate((0, 0, JAW_Z0))
+
+
+def frame(mount):
     k = VX / math.tan(VA)
     m = plate().extrude(PL)
-    m += (both(poly([(36, -50), (66, -50), (66, -118), (41, -118), (36, -112)]))).extrude(PL)        # under the sheaves
+    m += (both(poly([(36, -50), (66, -50), (66, -72), (75, -81), (75, -118), (49, -118), (36, -98)]))).extrude(PL)        # under the sheaves
     spine = poly([(-VX, k), (0, 0), (VX, k), (VX, k - 10), (54, -6), (54, -62), (-54, -62), (-54, -6), (-VX, k - 10)]) - v_front() - stick_notch()
     m += spine.extrude(GAP).translate((0, 0, PL))
     m += tail_outline().extrude(TAIL_Z)
@@ -188,13 +220,37 @@ def frame():
         m -= Manifold.cylinder(80, BOLT / 2).rotate((90, 0, 0)).translate((s * SHV_X, SHV_Y + 40, SHV_Z))      # runs into the spine: room for the bolt's end
         m -= cyl(s * PIV[0], PIV[1], BOLT / 2, -1, 200)
         m -= cyl(s * COL[0], COL[1], BOLT / 2, -1, 200)
-        m += box(*sorted((s * 36, s * 66)), -82, -55, 0, 24) - Manifold.extrude(stick_notch(), 60)      # braces the pulley brackets: their weak spot
+        m += box(*sorted((s * 36, s * 66)), -82, -55, 0, 24) + box(*sorted((s * 50, s * 74)), -82, -74, 0, 24) - Manifold.extrude(stick_notch(), 60)      # braces the pulley brackets: their weak spot
     m += stop(-1).extrude(PL + 22) + box(-72, -52, -33, -22, 0, PL + 22)
-    m -= wing_trim().translate((0, 0, PL * 2 + GAP + 0.5))            # shorter wings, so straps reach thin sticks
-    # strap grooves round the outside of the tail
-    for z in (60, 94):
-        m -= strap_groove().translate((0, 0, z))
+    m -= wing_trim().translate((0, 0, PL * 2 + GAP + 0.5))            # shorter wings, so the jaw reaches thin sticks
+    if mount == "jaw":
+        m += jaw_pads()
+        z = (JAW_Z0 + TAIL_Z) / 2
+        for x in (-JAW_X, JAW_X):
+            m -= hexhole(x, z, JAW_FLOOR, 0, HEAD_AF) + yhole(x, z, -90, 0)
+    else:
+        m -= hexhole(0, PIN_Z, PIN_FLOOR, 0, HEAD_AF) + yhole(0, PIN_Z, -90, 0)
     return m
+
+
+def jaw():
+    """As printed: front (stick side) at y = 0, standing on z = 0."""
+    d = 7.0
+    cs = poly([(-41, 0), (-15, 0), (0, -d), (15, 0), (41, 0), (41, -JAW_T + 5), (36, -JAW_T), (-36, -JAW_T), (-41, -JAW_T + 5)])
+    h = TAIL_Z - JAW_Z0
+    return eased(cs, h) - yhole(-JAW_X, h / 2, -50, 10) - yhole(JAW_X, h / 2, -50, 10)
+
+
+def jaw_y(stick_r):
+    """Where the jaw's front sits on a round stick."""
+    return APEX - stick_r * (math.sqrt(2) + 1 / math.sin(math.atan2(15, 7))) + 7
+
+
+def knob():
+    """Hand knob; a nut presses into the top."""
+    cs = disc(0, 0, KNOB_R - 3) + union2(disc((KNOB_R - 4.5) * math.cos(a), (KNOB_R - 4.5) * math.sin(a), 4.5) for a in np.arange(6) * math.pi / 3)
+    r = NUT_AF / math.sqrt(3)
+    return eased(cs, KNOB_H) - cyl(0, 0, BOLT / 2, -1, 50) - Manifold.cylinder(20, r, r, 6).translate((0, 0, KNOB_H - 8.5))
 
 
 def lid():
@@ -272,6 +328,35 @@ def hardware():
     return out
 
 
+def stick_hardware(p, mount, r):
+    """Jaw or pin with its bolts and knobs, on a round stick of radius r. Asserts that a 3 (or 4) in bolt is long enough."""
+    back = jaw_y(r) - JAW_T if mount == "jaw" else APEX - r * (math.sqrt(2) + 1)
+    floor, xs, z = (JAW_FLOOR, (-JAW_X, JAW_X), (JAW_Z0 + TAIL_Z) / 2) if mount == "jaw" else (PIN_FLOOR, (0,), PIN_Z)
+    need = floor - back + KNOB_H
+    length = 3 * IN if need <= 3 * IN else 4 * IN
+    assert need <= (3 * IN if mount == "jaw" else 4 * IN), f"{mount}: bolt too short for a {2 * r / IN:.2f} in stick"
+    out = [p["jaw"].translate((0, jaw_y(r), JAW_Z0))] if mount == "jaw" else []
+    for x in xs:
+        out.append(yhole(x, z, floor - length, floor, 9.5) + hexhole(x, z, floor, floor + 6.5, 14.3))
+        out.append(p["knob"].rotate((90, 0, 0)).translate((x, back, z)))
+    return out
+
+
+def check_mount(p, mount):
+    body, hw = p["frame"] + p["lid"], hardware()
+    for d in (1, 1.25, 1.5, 1.75, 2):
+        r = d * IN / 2
+        st = cyl(0, APEX - r * math.sqrt(2), r, -50, 260)
+        assert (st ^ body).volume() < 1, f"{d} in stick does not fit the groove"
+        for m in stick_hardware(p, mount, r):
+            assert (m ^ body).volume() < 1, f"{mount}: hits the frame on a {d} in stick ({(m ^ body).volume():.1f} mm3)"
+            assert (m ^ st).volume() < 1 or mount == "pin", f"jaw cuts into a {d} in stick"
+            assert m.bounding_box()[4] < 2, "bolt head would touch the pole"
+            for n, q in hw.items():
+                assert (m ^ q).volume() < 1, f"{mount}: hits {n} on a {d} in stick"
+    print(f"{mount} version: fits every stick size tried, and the bolts are long enough")
+
+
 def check(p):
     body, hw = p["frame"] + p["lid"], hardware()
     assert (p["frame"] ^ p["lid"]).volume() < 1, "lid and frame overlap"
@@ -329,11 +414,11 @@ def check(p):
     print("folded %.1f x %.1f x %.1f in; open %.1f in wide" % (*((b[3:] - b[:3]) / IN), (o[3] - o[0]) / IN))
 
 
-def build():
-    return {n: m.simplify(0.01) for n, m in {"frame": frame(), "lid": lid(), "arm": arm(), "pulley": sheave(), "cleat": cleat(), "handle": handle()}.items()}
+def build(mount):
+    return {n: m.simplify(0.01) for n, m in {"frame": frame(mount), "jaw": jaw(), "knob": knob(), "lid": lid(), "arm": arm(), "pulley": sheave(), "cleat": cleat(), "handle": handle()}.items()}
 
 
-def plates(p):
+def plates(p, mount):
     """{plate name: [(part, {filament: solid in bed coordinates})]}, everything inside x 25 to 325 (both nozzles reach)."""
     def put(name, m, x, y):
         b = m.bounding_box()
@@ -343,20 +428,23 @@ def plates(p):
         "1 small parts (print first)": [put("pulley A", p["pulley"], 110, 110), put("pulley B", p["pulley"], 150, 110), put("handle", p["handle"], 175, 160), put("cleat", p["cleat"], 175, 225)],
         "2 arm A": [put("arm A", a, 175, 160)],
         "3 arm B": [put("arm B", a, 175, 160)],
-        "4 frame and lid": [put("frame", p["frame"], 175, 220), put("lid", p["lid"].rotate((0, 180, 0)), 175, 80)],
+        f"4 frame and lid ({mount} version)": [put("frame", p["frame"], 175, 220), put("lid", p["lid"].rotate((0, 180, 0)), 175, 80)],
+        "5 jaw and knobs" if mount == "jaw" else "5 knob": ([put("jaw", p["jaw"], 175, 200)] if mount == "jaw" else []) + [put(f"knob {i + 1}", p["knob"], 150 + 50 * i, 150) for i in range(2 if mount == "jaw" else 1)],
     }
 
 
 if __name__ == "__main__":
-    parts = build()
-    for n, m in parts.items():
-        assert m.status().name == "NoError" and len(m.decompose()) == 1, f"bad mesh: {n}"
-    check(parts)
-    pl = plates(parts)
-    for n, stuff in pl.items():
-        for i, (a, q) in enumerate(stuff):
-            bb = q[1].bounding_box()
-            assert bb[0] > 25 and bb[3] < 325 and bb[1] > 5 and bb[4] < 315, f"{a} too close to the bed edge"
-            assert all(q[1].min_gap(o[1], 9) > 8 for _, o in stuff[i + 1:]), f"parts too close on {n}"
-    write_project(pl, HERE / "pole-clamp.3mf")
-    print("wrote pole-clamp.3mf")
+    for mount in ("jaw", "pin"):
+        parts = build(mount)
+        for n, m in parts.items():
+            assert m.status().name == "NoError" and len(m.decompose()) == 1, f"bad mesh: {n}"
+        check(parts)
+        check_mount(parts, mount)
+        pl = plates(parts, mount)
+        for n, stuff in pl.items():
+            for i, (a, q) in enumerate(stuff):
+                bb = q[1].bounding_box()
+                assert bb[0] > 25 and bb[3] < 325 and bb[1] > 5 and bb[4] < 315, f"{a} too close to the bed edge"
+                assert all(q[1].min_gap(o[1], 9) > 8 for _, o in stuff[i + 1:]), f"parts too close on {n}"
+        write_project(pl, HERE / f"pole-clamp-{mount}.3mf")
+        print(f"wrote pole-clamp-{mount}.3mf")

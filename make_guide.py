@@ -18,9 +18,9 @@ make_pole_clamp.eased = lambda cs, h, e=0, top=0: cs.extrude(h)      # plain edg
 OUT = HERE / "pictures"
 OUT.mkdir(exist_ok=True)
 ORANGE, PALE, GREY, LIGHT, BLUE = (242, 140, 40), (250, 190, 115), (165, 170, 176), (205, 209, 213), (70, 140, 215)
-DARK, GREEN, RED, YELLOW, TAN, PURPLE, BLACK = (95, 98, 104), (30, 150, 85), (205, 55, 45), (255, 225, 90), (205, 170, 120), (150, 115, 200), (60, 60, 64)
+DARK, GREEN, RED, YELLOW, TAN, PURPLE, BLACK, TEAL = (95, 98, 104), (30, 150, 85), (205, 55, 45), (255, 225, 90), (205, 170, 120), (150, 115, 200), (60, 60, 64), (45, 170, 165)
 manifold3d.set_circular_segments(40)
-F, L, A, PU, CL, HA = frame(), lid(), arm().simplify(0.05), sheave(), cleat(), handle()
+F, FP, L, A, PU, CL, HA, JW, KN = frame("jaw"), frame("pin"), lid(), arm().simplify(0.05), sheave(), cleat(), handle(), jaw(), knob()
 
 
 # --- hardware ---
@@ -195,12 +195,12 @@ def across(m):
     return m.translate((0, -STICK_C[1], 0)).rotate((0, 0, 180)).translate((0, STICK_C[1], 0))
 
 
-HAND_Y, CLEAT_Z, Y_Z = 2 * STICK_C[1] - 8, -520.0, -230.0
+HAND_Y, CLEAT_Z, Y_Z = 2 * STICK_C[1] - 8, -520.0, -300.0
 
 
-def head(rot, lid_on=True):
+def head(rot, lid_on=True, mount="jaw"):
     """The whole head as printed way up (no stick): [(solid, colour)]."""
-    t = [(F, GREY), (right_arm(A, rot), ORANGE), (left_arm(A, rot), PALE), (bungee(rot), RED)]
+    t = [(F if mount == "jaw" else FP, GREY), (right_arm(A, rot), ORANGE), (left_arm(A, rot), PALE), (bungee(rot), RED)]
     if lid_on:
         t.append((L, LIGHT))
     for s in (1, -1):
@@ -212,14 +212,20 @@ def head(rot, lid_on=True):
     return t
 
 
-def in_use(rot, whole=True):
-    """Head on the stick, right way up for use, with straps, cord, cleat and handle."""
-    t = [(flipped(m), c) for m, c in head(rot)]
+def holder(mount):
+    """Jaw or pin on a 1.5 in stick, as printed way up."""
+    m = stick_hardware({"jaw": JW, "knob": KN}, mount, 19.0)
+    c = [TEAL] + [BLACK, TEAL] * 2 if mount == "jaw" else [BLACK, TEAL]
+    return list(zip(m, c))
+
+
+def in_use(rot, whole=True, mount="jaw"):
+    """Head on the stick, right way up for use, with its jaw or pin, cord, cleat and handle."""
+    t = [(flipped(m), c) for m, c in head(rot, mount=mount)]
     t += [(flipped(cord(s, rot, 60)), GREEN) for s in (1, -1)]
-    t += [(flipped(strap(z)), DARK) for z in (61.5, 95.5)]
-    t.append((cyl(*STICK_C, 24, -TAIL_Z - 24, -TAIL_Z - 1), RED))
+    t += [(flipped(m), c) for m, c in holder(mount)]
     x = SHV_X - SHV_B - 2.5
-    t += [(tube([(s * x, SHV_Y, -58), (0, HAND_Y, Y_Z)], 5), GREEN) for s in (1, -1)]
+    t += [(tube([(s * x, SHV_Y, -58), (s * x, SHV_Y - 3, -140), (0, HAND_Y, Y_Z)], 5), GREEN) for s in (1, -1)]
     lift = (CORD_R + 2.5) * math.radians(rot + OPEN)
     hand = HAND_Y - 48 * min(1, (rot + OPEN) / 5)      # unhooked from the cleat unless the arms are wide open
     if whole:
@@ -233,19 +239,22 @@ def in_use(rot, whole=True):
 
 # --- pictures ---
 def parts():
-    cam = Cam(0, 48, (0, -55, 0), 980, (1500, 1000))
+    cam = Cam(0, 48, (0, -125, 0), 980, (1500, 1180))
     t = [(F.translate((-215, 130, 0)), GREY), (L.rotate((0, 180, 0)).translate((215, 110, 54)), LIGHT),
          (A.rotate((0, 0, 90)).translate((-90, -125, 0)), ORANGE), (A.rotate((0, 0, 90)).translate((385, -125, 0)), ORANGE),
-         (CL.translate((-380, -265, 0)), PURPLE), (HA.translate((-225, -300, 0)), PURPLE),
-         (PU.translate((-105, -300, 0)), BLUE), (PU.translate((-65, -300, 0)), BLUE)]
-    t += [(bolt(76).rotate((0, 90, 0)).translate((20 + 0, -250 - 24 * i, 8)), BLACK) for i in range(4)]
-    t += [(bolt(51).rotate((0, 90, 0)).translate((165, -280 - 24 * i, 8)), BLACK) for i in range(2)]
-    t += [(nut().translate((270 + 24 * (i % 5), -285 - 26 * (i // 5), 0)), BLACK) for i in range(10)]
+         (PU.translate((-420, -270, 0)), BLUE), (PU.translate((-380, -270, 0)), BLUE), (CL.translate((180, -230, 0)), PURPLE), (HA.translate((350, -265, 0)), PURPLE),
+         (JW.translate((-400, -400, 0)), TEAL), (KN.translate((-320, -410, 0)), TEAL), (KN.translate((-275, -410, 0)), TEAL), (KN.translate((130, -410, 0)), TEAL)]
+    t += [(bolt(76).rotate((0, 90, 0)).translate((-310, -235 - 22 * i, 8)), BLACK) for i in range(4)]
+    t += [(bolt(51).rotate((0, 90, 0)).translate((-185, -255 - 24 * i, 8)), BLACK) for i in range(2)]
+    t += [(nut().translate((-85 + 24 * (i % 5), -255 - 26 * (i // 5), 0)), BLACK) for i in range(10)]
+    t += [(bolt(76).rotate((0, 90, 0)).translate((-230, -395 - 24 * i, 8)), BLACK) for i in range(2)] + [(nut().translate((-120, -395 - 26 * i, 0)), BLACK) for i in range(2)]
+    t += [(bolt(76).rotate((0, 90, 0)).translate((170, -408, 8)), BLACK), (nut().translate((280, -408, 0)), BLACK)]
     im = render(cam, t)
     title(im, "What you need")
-    for q, x, y in (("Frame", 420, 440), ("Lid", 1080, 440), ("Arm x2 (both the same part)", 720, 668), ("Cleat\n(optional)", 165, 850), ("Handle\n(optional)", 405, 835),
-                    ("Pulley x2", 620, 840), ("3 in bolt x4", 840, 835), ("2 in bolt x2", 1045, 835), ("Nut x10", 1245, 850)):
-        say(im, q, (x, y), size=25)
+    for q, p in (("Frame", (-215, 0, 0)), ("Lid", (215, 0, 0)), ("Arm x2 (both the same part)", (-15, -190, 0)), ("Pulley x2", (-400, -325, 0)), ("3 in bolt x4", (-270, -335, 0)), ("2 in bolt x2", (-160, -325, 0)),
+                 ("Nut x10", (-38, -330, 0)), ("Cleat (optional)", (180, -335, 0)), ("Handle (optional)", (350, -335, 0)),
+                 ("JAW version adds: jaw, 2 knobs, 2 more 3 in bolts, 2 nuts", (-250, -490, 0)), ("PIN version adds: 1 knob, 1 more 3 in bolt, 1 nut", (235, -490, 0))):
+        say(im, q, tuple(cam.px(p)), size=24)
     return im
 
 
@@ -349,13 +358,27 @@ def step6():
     return im
 
 
-def step7():
+def step7_jaw():
     cam = Cam(-32, 14, (0, -10, -60), 590)
-    im = render(cam, in_use(FOLD, whole=False))
-    title(im, "Step 7: turn it over and strap it to the stick")
+    t = in_use(FOLD, whole=False)
+    im = render(cam, t)
+    title(im, "Step 7 (jaw version): turn it over, clamp it to the stick")
     say(im, "Flat plate is now on TOP,\ncords hang DOWN", (200, 330), cam, (-100, -40, 0))
-    say(im, "Two straps around\nthe stick and the tail", (240, 650), cam, (-16, STICK_C[1] - 18, -74))
-    say(im, "Thick ring of silicone tape\nso it can't slide down", (1060, 800), cam, (14, STICK_C[1] - 19, -138))
+    z = -(JAW_Z0 + TAIL_Z) / 2
+    say(im, "Jaw goes behind the stick", (250, 700), cam, (-39, jaw_y(19) - 10, z - 10))
+    say(im, "Two hand knobs: tighten\nthem evenly, hand tight", (1080, 800), cam, (JAW_X, jaw_y(19) - JAW_T - 13, z))
+    say(im, "Stick's top can stand\nabove the clamp", (330, 130), cam, (-8, STICK_C[1], 110))
+    return im
+
+
+def step7_pin():
+    cam = Cam(-32, 14, (0, -10, -60), 590)
+    im = render(cam, in_use(FOLD, whole=False, mount="pin"))
+    title(im, "Step 7 (pin version): turn it over, pin it to the stick")
+    say(im, "Flat plate is now on TOP,\ncords hang DOWN", (200, 330), cam, (-100, -40, 0))
+    say(im, "Bolt goes in from the POLE side,\nthrough the frame and the stick", (270, 700), cam, (-20, -30, -PIN_Z))
+    say(im, "One hand knob locks it", (1080, 800), cam, (0, STICK_C[1] - 19 - KNOB_H, -PIN_Z))
+    say(im, "Hole in the stick: 3/8 in, front to back,\n4 in below the flat plate", (1090, 900))
     say(im, "Stick's top can stand\nabove the clamp", (330, 130), cam, (-8, STICK_C[1], 110))
     return im
 
@@ -397,7 +420,7 @@ def views():
     title(im, "FRONT (your side)")
     say(im, "Arm", (90, 250), cam, (-143, 60, -20), 30)
     say(im, "Pulley and cord", (520, 560), cam, (SHV_X - 9, SHV_Y, -62), 30)
-    say(im, "Straps", (110, 560), cam, (-30, -40, -80), 30)
+    say(im, "Jaw", (110, 560), cam, (-38, jaw_y(19) - 15, -110), 30)
     say(im, "Pole", (560, 130), size=30)
     out.append(im)
     cam = Cam(90, 0, (0, 85, -50), 480, size)
@@ -405,7 +428,7 @@ def views():
     title(im, "SIDE")
     say(im, "Stick", (70, 160), cam, (0, STICK_C[1], 90), 30)
     say(im, "Frame on top", (190, 235), cam, (100, -40, -2), 30)
-    say(im, "Tape ring", (290, 640), cam, (20, STICK_C[1] + 10, -140), 30)
+    say(im, "Jaw knobs", (290, 640), cam, (JAW_X, jaw_y(19) - JAW_T - 8, -103), 30)
     say(im, "Pole", (520, 130), size=30)
     out.append(im)
     cam = Cam(0, 90, (0, 85, 0), 480, size)
@@ -460,7 +483,7 @@ def gif():
     return frames[0]
 
 
-PICS = {"parts": parts, "step1": step1, "step2": step2, "step3": step3, "step4": step4, "step5": step5, "step6": step6, "step7": step7, "step8": step8, "views": views, "gif": gif}
+PICS = {"parts": parts, "step1": step1, "step2": step2, "step3": step3, "step4": step4, "step5": step5, "step6": step6, "step7-jaw": step7_jaw, "step7-pin": step7_pin, "step8": step8, "views": views, "gif": gif}
 
 if __name__ == "__main__":
     for n, f in PICS.items():
