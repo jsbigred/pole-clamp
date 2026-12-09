@@ -211,5 +211,5 @@ if __name__ == "__main__":
         assert m.status().name == "NoError" and len(m.decompose()) == 1, f"bad mesh: {n}"
         print(n, "%.0f cm3" % (m.volume() / 1000), [round(v) for v in m.bounding_box()])
     check_simple(parts)
-    write_project(simple_plates(parts), HERE / "pole-clamp-simple.3mf", FASTER)
+    write_project(simple_plates(parts), ROOT / "simple" / "pole-clamp-simple.3mf", FASTER)
     print("wrote pole-clamp-simple.3mf")

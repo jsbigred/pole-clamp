@@ -21,6 +21,7 @@ from manifold3d import CrossSection, JoinType, Manifold, OpType, set_circular_se
 from bambu_3mf import write_project
 
 HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
 set_circular_segments(96)
 IN = 25.4
 
@@ -446,5 +447,5 @@ if __name__ == "__main__":
                 bb = q[1].bounding_box()
                 assert bb[0] > 25 and bb[3] < 325 and bb[1] > 5 and bb[4] < 315, f"{a} too close to the bed edge"
                 assert all(q[1].min_gap(o[1], 9) > 8 for _, o in stuff[i + 1:]), f"parts too close on {n}"
-        write_project(pl, HERE / f"pole-clamp-{mount}.3mf")
+        write_project(pl, ROOT / mount / f"pole-clamp-{mount}.3mf")
         print(f"wrote pole-clamp-{mount}.3mf")

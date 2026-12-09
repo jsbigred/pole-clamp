@@ -15,7 +15,7 @@ from make_pole_clamp import *
 
 make_pole_clamp.eased = lambda cs, h, e=0, top=0: cs.extrude(h)      # plain edges: the tiny chamfer steps draw as black bands
 
-OUT = HERE / "pictures"
+OUT = ROOT / "pictures"
 OUT.mkdir(exist_ok=True)
 ORANGE, PALE, GREY, LIGHT, BLUE = (242, 140, 40), (250, 190, 115), (165, 170, 176), (205, 209, 213), (70, 140, 215)
 DARK, GREEN, RED, YELLOW, TAN, PURPLE, BLACK, TEAL = (95, 98, 104), (30, 150, 85), (205, 55, 45), (255, 225, 90), (205, 170, 120), (150, 115, 200), (60, 60, 64), (45, 170, 165)
